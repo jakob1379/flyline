@@ -1190,6 +1190,7 @@ impl App<'_> {
             selection: FlycompPromptSelection::Yes,
             dump_path,
             forced,
+            agent: self.resolve_agent_command(false).map(|(agent, _)| agent),
         };
     }
 

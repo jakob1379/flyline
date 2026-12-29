@@ -39,6 +39,7 @@ pub mod content {
 }
 pub use flycontent::palette;
 mod cursor;
+mod flycomp_agent;
 pub mod git;
 mod globbing;
 pub mod grammar;

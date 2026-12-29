@@ -561,6 +561,9 @@ If a command lacks a completion script, flyline can invoke [flycomp](https://git
 
 Flycomp settings are configurable with `flyline suggestions flycomp ...`.
 
+If [agent mode](#agent-mode) is configured, flyline also sends the help text to your agent to find flags, values, and subcommands that flycomp missed.
+The agent's answer is only used for names that appear in the help text. If the agent fails or takes longer than 60 seconds, you get flycomp's own result.
+
 ### `LS_COLORS` styling
 Flyline styles your filename tab completion results according to `$LS_COLORS`:
 

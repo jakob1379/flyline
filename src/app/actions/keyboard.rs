@@ -419,13 +419,14 @@ impl KeyEventAction {
                 if let ContentMode::TabCompletionAskForFlycomp {
                     command_word,
                     word_under_cursor,
+                    agent,
                     selection,
                     ..
                 } = mode
                 {
                     match selection {
                         FlycompPromptSelection::Yes => {
-                            app.run_flycomp(command_word, word_under_cursor);
+                            app.run_flycomp(command_word, word_under_cursor, agent);
                         }
                         FlycompPromptSelection::No => {}
                         FlycompPromptSelection::DontAsk => {

@@ -1014,6 +1014,7 @@ impl App<'_> {
                 selection,
                 dump_path,
                 forced,
+                agent,
                 ..
             } if self.mode.is_running() => {
                 content.newline();
@@ -1081,7 +1082,13 @@ impl App<'_> {
                     Tag::FlycompSandboxInfo,
                 ));
 
-                let suffix_msg = format!(") to synthesize completions for '{}'?", command_word);
+                let suffix_msg = match agent {
+                    Some(agent) => format!(
+                        ") and send its help text to '{}' to synthesize completions for '{}'?",
+                        agent.command[0], command_word
+                    ),
+                    None => format!(") to synthesize completions for '{}'?", command_word),
+                };
 
                 content.write_tagged_span(&TaggedSpan::new(
                     Span::styled(suffix_msg, crate::settings().colour_palette.normal_text()),
@@ -1195,14 +1202,23 @@ impl App<'_> {
             }
             ContentMode::TabCompletionRunningFlycomp {
                 command_word,
+                agent_program,
                 start_time,
                 ..
             } if self.mode.is_running() => {
                 content.newline();
-                let text = format!(
-                    "Running flycomp to synthesize completions for '{}'...",
-                    command_word
-                );
+                let text = match agent_program {
+                    Some(program) => format!(
+                        "Running flycomp and '{}' to synthesize completions for '{}' [{}s]...",
+                        program,
+                        command_word,
+                        start_time.elapsed().as_secs()
+                    ),
+                    None => format!(
+                        "Running flycomp to synthesize completions for '{}'...",
+                        command_word
+                    ),
+                };
                 let line = gaussian_wave_animated(&text, now, *start_time);
                 content.write_tagged_line(&TaggedLine::from_line(line, Tag::Normal), false);
             }
