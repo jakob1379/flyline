@@ -142,6 +142,11 @@ pub trait ShellBackend: Sync {
     /// Unset an environment variable.
     fn unset_env_var(&self, name: &str) -> anyhow::Result<()>;
 
+    /// Point the process `environ` at the shell's exported variables, so commands
+    /// spawned from Rust see changes made in the session (e.g. `PATH` edits in
+    /// `.bashrc`). Call only in a forked child.
+    fn sync_process_environ(&self) {}
+
     /// Return the host machine's hostname as reported by the shell.
     fn hostname(&self) -> String;
 

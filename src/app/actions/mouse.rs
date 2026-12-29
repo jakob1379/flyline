@@ -1303,10 +1303,11 @@ impl MouseEventAction {
                         if let ContentMode::TabCompletionAskForFlycomp {
                             command_word,
                             word_under_cursor,
+                            agent,
                             ..
                         } = mode
                         {
-                            app.run_flycomp(command_word, word_under_cursor);
+                            app.run_flycomp(command_word, word_under_cursor, agent);
                         }
                         MouseActionOutput::update_now()
                     } else {

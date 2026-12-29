@@ -182,6 +182,11 @@ pub fn all_tests() -> &'static [TestCase] {
             run: test_tab_completion_enter_accept_is_single_undo_step,
         },
         TestCase {
+            name: "flycomp_uses_configured_agent",
+            min_bash: Some((4, 4)),
+            run: test_flycomp_uses_configured_agent,
+        },
+        TestCase {
             name: "syntax_highlighting_valid_vs_invalid_command",
             min_bash: None,
             run: test_syntax_highlighting_valid_vs_invalid_command,
@@ -674,6 +679,56 @@ fn assert_accepted_before_executing(
         );
     }
     Ok(())
+}
+
+fn test_flycomp_uses_configured_agent(ctx: &mut TestContext<'_>) -> Result<()> {
+    let session = ctx.run(
+        SessionBuilder::new("flycomp_agent")
+            .size(140, 30)
+            .with_default_flyline_rc(ctx.cfg)
+            .extra_file(
+                "bin/frob",
+                "#!/bin/sh\necho 'Things you can do: deploy and rollback.'\n",
+            )
+            .extra_file(
+                "agent.sh",
+                r#"echo '{"subcommands":[{"name":"deploy"},{"name":"rollback"},{"name":"invented"}]}'"#,
+            )
+            .rc_line("chmod +x {TMP}/bin/frob")
+            .rc_line("PATH={TMP}/bin:$PATH")
+            .rc_line("flyline mouse --mode disabled")
+            .rc_line("flyline set-agent-mode --trigger-prefix ': ' --command 'sh {TMP}/agent.sh'")
+            .rc_line(
+                "flyline suggestions flycomp --strategy run-help --no-sandbox --output-dir {TMP}/out",
+            )
+            .tape(r#"Wait+Screen@5s /\$/"#)
+            .tape("Sleep 250ms")
+            .tape(r#"Type "frob ""#)
+            .tape("Tab")
+            .tape("Wait+Screen@5s /send its help text to 'sh'/")
+            .tape("Enter")
+            .tape("Wait+Screen@10s /rollback/")
+            .tape("Sleep 150ms")
+            .tape("Escape")
+            .tape("Ctrl+c")
+            .tape("Sleep 150ms")
+            .tape(r#"Type "exit 0""#)
+            .tape("Enter")
+            .tape("Sleep 200ms"),
+    )?;
+    session.assert_clean_exit()?;
+    let menu_frame = session
+        .frames
+        .iter()
+        .map(|frame| frame.screen_text())
+        .find(|screen| screen.contains("rollback"));
+    match menu_frame {
+        Some(screen) if screen.contains("deploy") && !screen.contains("invented") => Ok(()),
+        _ => bail!(
+            "expected agent subcommands in the menu\n{}",
+            session.screen_dump()
+        ),
+    }
 }
 
 fn test_tab_completion_cycle_preview_and_accept(ctx: &mut TestContext<'_>) -> Result<()> {

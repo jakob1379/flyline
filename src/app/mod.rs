@@ -335,10 +335,12 @@ pub(crate) enum ContentMode {
         selection: FlycompPromptSelection,
         dump_path: String,
         forced: bool,
+        agent: Option<settings::AgentModeCommand>,
     },
     TabCompletionRunningFlycomp {
         command_word: String,
         _word_under_cursor: String,
+        agent_program: Option<String>,
         start_time: std::time::Instant,
         handle: SubshellHandle<String>,
     },
@@ -2013,7 +2015,12 @@ impl<'a> App<'a> {
         });
     }
 
-    pub(crate) fn run_flycomp(&mut self, command_word: String, word_under_cursor: String) {
+    pub(crate) fn run_flycomp(
+        &mut self,
+        command_word: String,
+        word_under_cursor: String,
+        agent: Option<settings::AgentModeCommand>,
+    ) {
         let poss_alias = shell::backend().find_alias(&command_word);
         let alias_def = poss_alias
             .as_deref()
@@ -2035,19 +2042,35 @@ impl<'a> App<'a> {
         }
         let start_time = std::time::Instant::now();
         let flycomp_settings = crate::settings().flycomp.clone();
+        let agent_program = agent.as_ref().map(|agent| agent.command[0].clone());
 
         if let Some(handle) = subshell_ipc::spawn_subshell(move || {
             crate::reset_sigchld();
-            flycomp::generate_completion_output_with_settings(
-                &cmd_word,
-                flycomp::OutputFormat::Bash,
-                &flycomp_settings,
-            )
+            shell::backend().sync_process_environ();
+            std::panic::catch_unwind(|| {
+                agent
+                    .and_then(|agent| {
+                        crate::flycomp_agent::generate_script(&cmd_word, &flycomp_settings, &agent)
+                    })
+                    .map_or_else(
+                        || {
+                            flycomp::generate_completion_output_with_settings(
+                                &cmd_word,
+                                flycomp::OutputFormat::Bash,
+                                &flycomp_settings,
+                            )
+                        },
+                        Ok,
+                    )
+            })
+            .ok()?
+            .inspect_err(|e| log::error!("flycomp failed: {:#}", e))
             .ok()
         }) {
             self.content_mode = ContentMode::TabCompletionRunningFlycomp {
                 command_word,
                 _word_under_cursor: word_under_cursor,
+                agent_program,
                 start_time,
                 handle,
             };
@@ -2088,7 +2111,7 @@ impl<'a> App<'a> {
 
     /// Resolve which agent command to use for Alt+Enter.
     /// First tries to find a trigger-prefix match, then falls back to the `None`-keyed default and then any available command if prefix is not required.
-    fn resolve_agent_command(
+    pub(crate) fn resolve_agent_command(
         &self,
         needs_prefix: bool,
     ) -> Option<(settings::AgentModeCommand, String)> {
