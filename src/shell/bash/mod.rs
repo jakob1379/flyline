@@ -30,6 +30,10 @@ impl ShellBackend for BashBackend {
         funcs::unset_env_var(name)
     }
 
+    fn sync_process_environ(&self) {
+        funcs::sync_process_environ()
+    }
+
     fn hostname(&self) -> String {
         funcs::get_hostname()
     }

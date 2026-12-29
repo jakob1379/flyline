@@ -2038,6 +2038,7 @@ impl<'a> App<'a> {
 
         if let Some(handle) = subshell_ipc::spawn_subshell(move || {
             crate::reset_sigchld();
+            shell::backend().sync_process_environ();
             flycomp::generate_completion_output_with_settings(
                 &cmd_word,
                 flycomp::OutputFormat::Bash,

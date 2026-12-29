@@ -153,6 +153,18 @@ pub enum CDescFlag {
 #[allow(dead_code)]
 unsafe extern "C" {
 
+    // variables.h
+    // extern char **export_env;
+    pub static mut export_env: *mut *mut c_char;
+
+    // variables.h
+    // void maybe_make_export_env (void);
+    pub fn maybe_make_export_env();
+
+    // libc
+    #[cfg(not(target_vendor = "apple"))]
+    pub static mut environ: *mut *mut c_char;
+
     // stream_list global from y.tab.c
     #[link_name = "stream_list"]
     pub static mut stream_list: *mut StreamSaver;

@@ -655,6 +655,21 @@ pub fn get_envvar_value(var_name: &str) -> Option<String> {
     get_shell_var(var_name).and_then(|var| var.get_value())
 }
 
+pub fn sync_process_environ() {
+    let _guard = super::symbols::BASH_LOCK.lock();
+    unsafe {
+        bash_symbols::maybe_make_export_env();
+        #[cfg(target_vendor = "apple")]
+        {
+            *libc::_NSGetEnviron() = bash_symbols::export_env;
+        }
+        #[cfg(not(target_vendor = "apple"))]
+        {
+            bash_symbols::environ = bash_symbols::export_env;
+        }
+    }
+}
+
 pub fn get_last_command_exit_value() -> i32 {
     let _guard = super::symbols::BASH_LOCK.lock();
     unsafe { bash_symbols::last_command_exit_value }
