@@ -158,6 +158,9 @@ fn build_prompt(
             help.push('\n');
         }
     }
+    if help.is_empty() {
+        return None;
+    }
     prompt.push_str(&help);
     Some((prompt, help))
 }
@@ -213,7 +216,8 @@ fn parse_reply(raw: &str, command_name: &str) -> Option<Spec> {
                 .ok()
         })
         .find(|spec| {
-            (spec.args.is_some() || spec.subcommands.is_some())
+            (spec.args.iter().flatten().next().is_some()
+                || spec.subcommands.iter().flatten().next().is_some())
                 && spec.name.as_deref().is_none_or(|name| name == command_name)
         })
 }
@@ -350,6 +354,11 @@ echo "Commands:"
 i=0; while [ $i -lt 30 ]; do echo "  sub$i  Subcommand"; i=$((i+1)); done
 "#;
 
+    const FROB_WITH_HUGE_ROOT: &str = r#"
+echo "Options:"
+i=0; while [ $i -lt 1500 ]; do echo "  --a-long-flag-name-that-fills-the-whole-budget-$i <VALUE>  Flag"; i=$((i+1)); done
+"#;
+
     fn agent_and_flycomp_scripts(cli: &str, agent_script: &str) -> (Option<String>, String) {
         let dir = std::env::temp_dir().join(format!("flyline-frob-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -448,9 +457,16 @@ i=0; while [ $i -lt 30 ]; do echo "  sub$i  Subcommand"; i=$((i+1)); done
                 "echo '{\"args\": 3}'",
                 "echo '{\"error\":\"rate limited\"}'",
                 "echo '{}'",
+                "echo '{\"args\":[],\"subcommands\":[]}'",
             ] {
                 assert!(agent_and_flycomp_scripts(FROB, agent).0.is_none(), "{agent}");
             }
+        }
+
+        #[test]
+        fn agent_is_skipped_when_no_help_text_fits() {
+            let agent = r#"echo '{"args":[{"long":"--verbose"}]}'"#;
+            assert!(agent_and_flycomp_scripts(FROB_WITH_HUGE_ROOT, agent).0.is_none());
         }
     }
 }
