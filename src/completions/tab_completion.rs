@@ -1184,13 +1184,19 @@ impl App<'_> {
             .resolve_completion_script_path(&command_word, output_dir)
             .to_string_lossy()
             .into_owned();
+        let agent = self
+            .resolve_agent_command(false)
+            .map(|(agent, _)| agent)
+            .filter(|_| {
+                crate::settings().flycomp.strategy() != flycomp::SynthesisStrategy::ManPage
+            });
         self.content_mode = ContentMode::TabCompletionAskForFlycomp {
             command_word,
             word_under_cursor,
             selection: FlycompPromptSelection::Yes,
             dump_path,
             forced,
-            agent: self.resolve_agent_command(false).map(|(agent, _)| agent),
+            agent,
         };
     }
 

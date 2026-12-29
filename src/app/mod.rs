@@ -2047,15 +2047,21 @@ impl<'a> App<'a> {
         if let Some(handle) = subshell_ipc::spawn_subshell(move || {
             crate::reset_sigchld();
             shell::backend().sync_process_environ();
-            std::panic::catch_unwind(|| match agent {
-                Some(agent) => {
-                    crate::flycomp_agent::generate_script(&cmd_word, &flycomp_settings, &agent)
-                }
-                None => flycomp::generate_completion_output_with_settings(
-                    &cmd_word,
-                    flycomp::OutputFormat::Bash,
-                    &flycomp_settings,
-                ),
+            std::panic::catch_unwind(|| {
+                agent
+                    .and_then(|agent| {
+                        crate::flycomp_agent::generate_script(&cmd_word, &flycomp_settings, &agent)
+                    })
+                    .map_or_else(
+                        || {
+                            flycomp::generate_completion_output_with_settings(
+                                &cmd_word,
+                                flycomp::OutputFormat::Bash,
+                                &flycomp_settings,
+                            )
+                        },
+                        Ok,
+                    )
             })
             .ok()?
             .inspect_err(|e| log::error!("flycomp failed: {:#}", e))
